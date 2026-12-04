@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
+#include <vector>
 
 class SharkVisciousEditor : public juce::AudioProcessorEditor,
                              private juce::Timer
@@ -28,17 +29,13 @@ private:
         TapTempo,
         PartSelect,
         AudioInThru,
-        StepPad,
-        StepNote,
-        StepSlide,
-        ClearPartAction,
-        CopyPartAction
+        StepPad
     };
 
     struct HotSpot
     {
         ControlKind kind = ControlKind::None;
-        juce::Rectangle<float> normRect; // Coordonnées normalisées 0..1 sur l'image
+        juce::Rectangle<float> normRect;
         juce::String paramId;
         int index = 0;
         juce::String displayLabel;
