@@ -1,12 +1,12 @@
 #include "PluginEditor.h"
-#include "VisciousAssets.h"
+#include "BinaryData.h"
 
 SharkVisciousEditor::SharkVisciousEditor(SharkVisciousProcessor& p)
     : AudioProcessorEditor(&p), processor(p)
 {
     faceplateImage = juce::ImageCache::getFromMemory(
-        VisciousAssets::faceplate_jpg,
-        VisciousAssets::faceplate_jpgSize);
+        BinaryData::faceplate_jpg,
+        BinaryData::faceplate_jpgSize);
 
     const int initW = 1040;
     const int initH = (faceplateImage.isValid() && faceplateImage.getWidth() > 0)
@@ -26,8 +26,6 @@ void SharkVisciousEditor::buildHotSpots()
 {
     hotSpots.clear();
 
-    // Zones calibrées sur la façade EA-1 mkII (coordonnées normalisées x, y, w, h)
-    // Gauche : Master Volume, Audio In Thru, Transport, Part Select, 16 Steps
     hotSpots.push_back({ ControlKind::ParamFloat, { 0.075f, 0.20f, 0.055f, 0.09f }, "master_vol", 0, "MASTER" });
     hotSpots.push_back({ ControlKind::AudioInThru, { 0.078f, 0.305f, 0.048f, 0.055f }, "", 0, "THRU" });
 
@@ -35,7 +33,6 @@ void SharkVisciousEditor::buildHotSpots()
     hotSpots.push_back({ ControlKind::StopAction, { 0.180f, 0.61f, 0.075f, 0.085f }, "", 0, "STOP" });
     hotSpots.push_back({ ControlKind::TapTempo,   { 0.365f, 0.61f, 0.075f, 0.085f }, "", 0, "TAP" });
 
-    // 16 touches de séquenceur en bas
     const float padStartX = 0.125f;
     const float padWidth = 0.048f;
     const float padStepX = 0.0505f;
@@ -50,7 +47,6 @@ void SharkVisciousEditor::buildHotSpots()
         });
     }
 
-    // Droite : Oscillateur, Filtre, Amp, Effet (liés à la partie active)
     hotSpots.push_back({ ControlKind::ParamFloat, { 0.520f, 0.21f, 0.055f, 0.085f }, "portamento", 0, "PORTA" });
     hotSpots.push_back({ ControlKind::ParamFloat, { 0.585f, 0.21f, 0.055f, 0.085f }, "osc_balance", 0, "BAL" });
     hotSpots.push_back({ ControlKind::ParamFloat, { 0.650f, 0.21f, 0.055f, 0.085f }, "osc2_pitch", 0, "PITCH2" });
@@ -87,7 +83,6 @@ void SharkVisciousEditor::timerCallback()
     const int part = processor.activePart.load();
     const int sel = processor.selectedStep.load();
 
-    // Enregistrement Motion Seq si actif pendant la lecture
     if (playStep >= 0 && playStep < 16)
     {
         const juce::String pre = (part == 0) ? "p1_" : "p2_";
@@ -380,7 +375,6 @@ void SharkVisciousEditor::paint(juce::Graphics& g)
     const int playStep = processor.currentPlayStep.load();
     const int selStep = processor.selectedStep.load();
 
-    // Indicateurs visuels légers des 16 pas et du pas actif
     for (int i = 0; i < 16; ++i)
     {
         const auto padRect = toScreenRect({ 0.125f + i * 0.0505f, 0.79f, 0.048f, 0.095f });
@@ -406,7 +400,6 @@ void SharkVisciousEditor::paint(juce::Graphics& g)
         }
     }
 
-    // Cadran digital LED rouge (3 chiffres)
     const auto ledRect = toScreenRect({ 0.172f, 0.268f, 0.135f, 0.088f });
     g.setColour(juce::Colour(0xff1b0506));
     g.fillRoundedRectangle(ledRect, 3.0f);
@@ -414,7 +407,6 @@ void SharkVisciousEditor::paint(juce::Graphics& g)
     g.setFont(juce::FontOptions(ledRect.getHeight() * 0.72f, juce::Font::bold));
     g.drawText(formatLedValue(ledValue), ledRect, juce::Justification::centred, false);
 
-    // Bandeau discret d'état en bas de fenêtre
     g.setColour(juce::Colour(0xcc0d0f12));
     g.fillRect(0.0f, getHeight() - 22.0f, static_cast<float>(getWidth()), 22.0f);
     g.setColour(juce::Colours::white.withAlpha(0.85f));
