@@ -15,7 +15,6 @@ SharkVisciousProcessor::SharkVisciousProcessor()
         .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, nullptr, "SHARK_VISCIOUS_EA1_STATE", createParameterLayout())
 {
-    // Motif de démonstration initial sur Part 1 et Part 2
     const int bassNotes[8] = { 36, 36, 48, 36, 41, 36, 43, 39 };
     for (int s = 0; s < 16; ++s)
     {
@@ -171,12 +170,11 @@ void SharkVisciousProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     if (numSamples <= 0 || numOutChannels <= 0)
         return;
 
-    // Récupération tempo et transport de l'hôte (Ableton Live)
     double bpm = static_cast<double>(internalBpm.load());
     bool hostPlaying = false;
-    if (auto* playHead = getPlayHead())
+    if (auto* currentPlayHead = getPlayHead())
     {
-        if (auto pos = playHead->getPosition())
+        if (auto pos = currentPlayHead->getPosition())
         {
             if (pos->getBpm().hasValue() && *pos->getBpm() > 20.0)
             {
@@ -189,8 +187,7 @@ void SharkVisciousProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
 
     const bool running = hostPlaying || seqPlaying.load();
 
-    // Traitement des messages MIDI entrants (Ch 1 -> Part 1, Ch 2 -> Part 2, autres -> activePart)
-    MidiBuffer filteredMidi;
+    juce::MidiBuffer filteredMidi;
     for (const auto metadata : midiMessages)
     {
         const auto msg = metadata.getMessage();
@@ -225,7 +222,6 @@ void SharkVisciousProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     const int sc = scaleMode.load();
     const float swing = swingAmount.load();
 
-    // Pas par temps fort (0 = 16e -> 0.25 beat, 1 = croche -> 0.5 beat, 2 = triolet -> 1/3 beat)
     const double beatsPerStep = (sc == 1) ? 0.5 : ((sc == 2) ? (1.0 / 3.0) : 0.25);
     const double stepsPerSecond = (bpm / 60.0) / beatsPerStep;
     const double stepIncrement = stepsPerSecond / currentSampleRate;
@@ -244,7 +240,6 @@ void SharkVisciousProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
             int stepIdx = static_cast<int>(std::floor(stepPhase)) % len;
             if (stepIdx < 0) stepIdx += len;
 
-            // Application légère du swing sur les pas impairs
             const double swingOffset = (stepIdx % 2 == 1) ? (swing * 0.25) : 0.0;
             const double fracInStep = stepPhase - std::floor(stepPhase);
 
