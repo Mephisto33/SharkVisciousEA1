@@ -33,23 +33,20 @@ public:
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
 
-    // État partagé avec l'éditeur
     juce::AudioProcessorValueTreeState apvts;
 
-    // Séquenceur 16 pas x 2 parties
     std::array<std::array<StepData, 16>, 2> patterns;
-    std::atomic<int> activePart { 0 };          // 0 = Part 1, 1 = Part 2
-    std::atomic<int> selectedStep { 0 };        // 0..15
-    std::atomic<int> currentPlayStep { -1 };    // -1 si arrêté
-    std::atomic<int> patternLength { 16 };      // 1..16
-    std::atomic<int> scaleMode { 0 };           // 0 = 16th, 1 = 8th, 2 = Triplet
-    std::atomic<float> swingAmount { 0.0f };    // 0.0..0.5
-    std::atomic<float> internalBpm { 125.0f };   // BPM interne par défaut
-    std::atomic<bool> seqPlaying { false };     // Lecture interne ou hôte
-    std::atomic<bool> audioInThru { false };    // Passage direct entrée audio
-    std::atomic<int> lastDisplayValue { 125 };  // Valeur affichée sur le cadran LED
+    std::atomic<int> activePart { 0 };
+    std::atomic<int> selectedStep { 0 };
+    std::atomic<int> currentPlayStep { -1 };
+    std::atomic<int> patternLength { 16 };
+    std::atomic<int> scaleMode { 0 };
+    std::atomic<float> swingAmount { 0.0f };
+    std::atomic<float> internalBpm { 125.0f };
+    std::atomic<bool> seqPlaying { false };
+    std::atomic<bool> audioInThru { false };
+    std::atomic<int> lastDisplayValue { 125 };
 
-    // Fonctions utilitaires de pattern (style EA-1)
     void clearCurrentPart();
     void clearCurrentMotion();
     void copyPart1ToPart2();
