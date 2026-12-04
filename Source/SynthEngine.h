@@ -2,32 +2,33 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 #include <array>
+#include <vector>
 #include <cmath>
 #include <algorithm>
 
 struct StepData
 {
     bool active = false;
-    int note = 48;          // C3 par défaut
-    int gatePercent = 75;   // Gate Time (10..100%)
-    bool slide = false;     // Portamento par pas
-    float motionCutoff = -1.0f; // -1 = pas de motion enregistré
+    int note = 48;
+    int gatePercent = 75;
+    bool slide = false;
+    float motionCutoff = -1.0f;
 };
 
 struct PartParameters
 {
-    int osc1Wave = 0;       // 0: Saw, 1: Square, 2: Triangle, 3: AudioIn/Noise
+    int osc1Wave = 0;       // 0: Saw, 1: Square, 2: Triangle, 3: Audio In / Noise
     int osc2Wave = 0;       // 0: Saw, 1: Square, 2: Triangle
-    int oscMod = 0;         // 0: Off, 1: Ring, 2: Sync, 3: Cross (FM)
-    float portamento = 0.0f;// 0..1
-    float oscBalance = 0.5f;// 0 (OSC1) .. 1 (OSC2)
-    float osc2Pitch = 0.0f; // -24..+24 demi-tons
-    float cutoff = 0.75f;   // 0..1
-    float resonance = 0.25f;// 0..1
-    float egInt = 0.35f;    // -1..+1
-    float decay = 0.35f;    // 0..1
+    int oscMod = 0;         // 0: Off, 1: Ring, 2: Sync, 3: Cross
+    float portamento = 0.0f;
+    float oscBalance = 0.5f;
+    float osc2Pitch = 0.0f;
+    float cutoff = 0.75f;
+    float resonance = 0.25f;
+    float egInt = 0.35f;
+    float decay = 0.35f;
     bool distortion = false;
-    float level = 0.8f;     // 0..1
+    float level = 0.8f;
     bool motionSeq = false;
     bool motionSmooth = true;
 };
@@ -65,7 +66,6 @@ public:
 
     float renderSample(const PartParameters& p, float externalAudioIn, float motionCutoffOverride)
     {
-        // Glide / Portamento
         const float glideMs = (p.portamento * p.portamento) * 450.0f;
         if (glideMs > 0.5f)
         {
@@ -77,7 +77,6 @@ public:
             currentFreq = targetFreq;
         }
 
-        // Enveloppe Decay (EA-1 style : attaque rapide, déclin exponentiel)
         const float decayTimeSec = 0.02f + std::pow(p.decay, 2.2f) * 3.5f;
         const float decayCoeff = std::exp(-1.0f / static_cast<float>(sr * decayTimeSec));
         if (gateOpen)
@@ -88,16 +87,13 @@ public:
         if (envValue < 1.0e-5f && !gateOpen)
             return 0.0f;
 
-        // Fréquences OSC1 & OSC2
         const double f1 = static_cast<double>(currentFreq);
         const double pitchRatio2 = std::pow(2.0, static_cast<double>(p.osc2Pitch) / 12.0);
-        double f2 = f1 * pitchRatio2;
+        const double f2 = f1 * pitchRatio2;
 
-        // Cross modulation (FM légère OSC2 -> OSC1)
         const double prevOsc2 = generateWave(p.osc2Wave, phase2);
         const double fmOffset = (p.oscMod == 3) ? (prevOsc2 * f1 * 1.8) : 0.0;
 
-        const double prevPhase1 = phase1;
         phase1 += (f1 + fmOffset) / sr;
         bool osc1Wrapped = false;
         if (phase1 >= 1.0)
@@ -108,7 +104,6 @@ public:
         if (phase1 < 0.0)
             phase1 += 1.0;
 
-        // Hard Sync (OSC1 réinitialise OSC2)
         if (p.oscMod == 2 && osc1Wrapped)
             phase2 = 0.0;
         else
@@ -121,7 +116,6 @@ public:
         float s1 = 0.0f;
         if (p.osc1Wave == 3)
         {
-            // Audio In ou générateur de bruit interne si aucune entrée audio n'est routée
             noiseSeed = noiseSeed * 1664525u + 1013904223u;
             const float white = (static_cast<float>(noiseSeed >> 9) / 4194304.0f) - 1.0f;
             s1 = (std::abs(externalAudioIn) > 1.0e-5f) ? externalAudioIn : (white * 0.65f);
@@ -133,9 +127,8 @@ public:
 
         const float s2 = static_cast<float>(generateWave(p.osc2Wave, phase2));
 
-        // Mix / Ring Mod
         float oscMix = 0.0f;
-        if (p.oscMod == 1) // Ring Mod
+        if (p.oscMod == 1)
         {
             const float ring = s1 * s2 * 1.4f;
             oscMix = juce::jmap(p.oscBalance, s1, ring);
@@ -145,10 +138,9 @@ public:
             oscMix = s1 * (1.0f - p.oscBalance) + s2 * p.oscBalance;
         }
 
-        // Filtre passe-bas résonnant 4 pôles (24 dB/oct) avec EG Int
         const float baseCut = (motionCutoffOverride >= 0.0f) ? motionCutoffOverride : p.cutoff;
         const float modCut = juce::jlimit(0.01f, 0.99f, baseCut + p.egInt * envValue * 0.75f);
-        const float cutoffHz = 28.0f * std::pow(650.0f, modCut); // ~28 Hz à ~18.2 kHz
+        const float cutoffHz = 28.0f * std::pow(650.0f, modCut);
         const float f = std::min(0.92f, 2.0f * std::sin(juce::MathConstants<float>::pi * cutoffHz / static_cast<float>(sr)));
         const float k = p.resonance * 3.85f;
 
@@ -159,8 +151,6 @@ public:
         lp4 += f * (lp3 - lp4);
 
         float out = lp4;
-
-        // Distortion (clipping asymétrique type EA-1)
         if (p.distortion)
             out = std::tanh(out * 4.5f) * 0.85f;
 
@@ -172,11 +162,11 @@ private:
     {
         switch (type)
         {
-            case 0: // Saw
+            case 0:
                 return 2.0 * ph - 1.0;
-            case 1: // Square
+            case 1:
                 return (ph < 0.5) ? 0.85 : -0.85;
-            case 2: // Triangle
+            case 2:
             default:
                 return (ph < 0.5) ? (4.0 * ph - 1.0) : (3.0 - 4.0 * ph);
         }
@@ -214,9 +204,8 @@ public:
 
         const size_t bufSize = delayL.size();
 
-        if (type == 0) // Tempo Delay
+        if (type == 0)
         {
-            // Subdivisions rythmiques synchronisées au tempo
             static constexpr double mults[6] = { 0.25, 0.375, 0.5, 0.75, 1.0, 1.5 };
             const int idx = juce::jlimit(0, 5, static_cast<int>(timeNorm * 5.99f));
             const double beatSec = 60.0 / std::max(40.0, bpm);
@@ -233,7 +222,7 @@ public:
             left += dL * depth * 0.65f;
             right += dR * depth * 0.65f;
         }
-        else // Chorus / Flanger
+        else
         {
             const double rateHz = 0.15 + static_cast<double>(timeNorm) * 4.5;
             lfoPhase += rateHz / sr;
